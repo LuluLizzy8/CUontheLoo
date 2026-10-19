@@ -30,6 +30,8 @@ h1 { margin: 0; font-size: 22px; letter-spacing: -0.3px; }
 .btn { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; border-radius: 14px; border: 1px solid var(--line); background: #fff; color: var(--ink); font: 600 15px 'DM Sans', system-ui, sans-serif; text-decoration: none; cursor: pointer; padding: 0 14px; }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
 .btn:disabled { background: #E5E7EB; border-color: #E5E7EB; color: var(--muted); cursor: default; }
+.field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.field select { height: 44px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); padding: 0 10px; font: 500 15px 'DM Sans', system-ui, sans-serif; color: var(--ink); width: 100%; }
 .filters { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 2px; }
 .filter { flex-shrink: 0; min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line); background: #fff; color: var(--ink); font: 600 13px 'DM Sans', system-ui, sans-serif; cursor: pointer; }
 .filter[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }

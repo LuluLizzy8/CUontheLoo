@@ -1,7 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { parseCSV, loadBathrooms, summarize, validateEvent, score } from './lib.js';
+import { parseCSV, loadBathrooms, summarize, validateEvent, score, walkMinutes } from './lib.js';
+
+test('walkMinutes: a bathroom one floor away in your building beats one across campus', () => {
+  const me = { building: 'Butler Library', floor: '3', lat: 40.8064, lng: -73.9632 };
+  const sameBldg = walkMinutes(me, { building: 'Butler Library', floor: '2', lat: 40.8064, lng: -73.9632 });
+  const across = walkMinutes(me, { building: 'Pupin Hall', floor: '1', lat: 40.81, lng: -73.9612 });
+  assert.equal(sameBldg, 1);
+  assert.ok(across > 4);
+});
 
 test('parseCSV handles quotes, commas, CRLF and BOM', () => {
   const rows = parseCSV('﻿a,b\r\n"x, ""y""",2\r\n\r\n');

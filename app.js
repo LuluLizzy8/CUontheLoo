@@ -1,4 +1,4 @@
-import { loadBathrooms, summarize, distanceM, score, cleanWord, ago, LABELS } from './lib.js';
+import { loadBathrooms, summarize, distanceM, score, cleanWord, ago, LABELS, walkMinutes, floorNum } from './lib.js';
 
 const LOW_LIBRARY = { lat: 40.808, lng: -73.962 }; // used until the browser shares a location
 const VISIT_PROMPT_MS = 90 * 60 * 1000;
@@ -11,6 +11,8 @@ const code = new URLSearchParams(location.search).get('p');
 if (code && /^P\d{1,3}$/.test(code)) store.set('participant', code);
 
 let bathrooms = [], events = [], pos = null, ratingsOnline = true;
+let where = store.get('where'); // { building, floor } the student picked
+const FLOORS = ['B', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12'];
 const filters = new Set();
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -54,13 +56,24 @@ function chips(s) {
 }
 const updated = (s, now) => (s.updated ? `Updated ${ago(s.updated, now)}` : 'Not rated yet');
 
-function ranked(now) {
-  const here = pos || LOW_LIBRARY;
+function origin(w) {
+  const b = w && bathrooms.find((x) => x.building === w.building);
+  return b ? { ...w, lat: b.lat, lng: b.lng } : { ...(pos || LOW_LIBRARY), building: null, floor: '1' };
+}
+
+function hint(o, b, walk) {
+  if (o.building !== b.building) return `${walk} min walk`;
+  const d = floorNum(b.floor) - floorNum(o.floor);
+  return d === 0 ? 'Your floor' : `${Math.abs(d)} floor${Math.abs(d) === 1 ? '' : 's'} ${d > 0 ? 'up' : 'down'}`;
+}
+
+function ranked(now, w) {
+  const o = origin(w);
   return bathrooms
     .map((b) => {
       const s = summarize(events, b.id, now);
-      const walk = Math.max(1, Math.round(distanceM(here, b) / 80));
-      return { b, s, walk, score: score(b, s, walk) };
+      const walk = walkMinutes(o, b);
+      return { b, s, walk, hint: hint(o, b, walk), score: score(b, s, walk) };
     })
     .filter(({ b, s }) =>
       (!filters.has('noline') || !(s.line > 0)) &&
@@ -103,9 +116,10 @@ function drawMap() {
 // ---------- screens ----------
 function renderHome() {
   const now = Date.now();
-  const here = pos || LOW_LIBRARY;
-  const nearest = bathrooms.slice().sort((a, b) => distanceM(here, a) - distanceM(here, b))[0];
-  $('#near').textContent = pos ? `Near ${nearest?.building ?? 'campus'}` : 'Showing distances from Low Library';
+  $('#near').textContent = where ? `You're in ${where.building} · ${floorText(where)}` : 'Tell us where you are for a best pick';
+  // GPS only suggests a building; the student confirms it.
+  const suggested = where?.building ?? (pos && bathrooms.slice().sort((a, b) => distanceM(pos, a) - distanceM(pos, b))[0]?.building);
+  const buildings = [...new Set(bathrooms.map((b) => b.building))].sort();
 
   const pending = store.get('pending');
   const pb = pending && now - pending.t < VISIT_PROMPT_MS && byId(pending.id);
@@ -119,17 +133,33 @@ function renderHome() {
     </div>` : '';
   $('#dismiss')?.addEventListener('click', () => { store.set('pending', null); render(); });
 
-  const rows = ranked(now);
+  const active = where || (suggested && { building: suggested, floor: "1" });
+  const rows = ranked(now, active);
   const [best, ...rest] = rows;
   const filterBtn = (key, label) => `<button class="filter" data-filter="${key}" aria-pressed="${filters.has(key)}">${label}</button>`;
   $('#home-body').innerHTML = `
     <div style="display:flex;flex-direction:column;gap:12px">
-      ${best ? `
       <div class="card">
-        <div class="row"><span class="eyebrow blue">Best pick right now</span><span class="sub">${updated(best.s, now)}</span></div>
+        <span class="title" style="font-size:16px">Where are you?</span>
+        <div style="display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:10px">
+          <label class="field">Building
+            <select id="w-building">
+              <option value="" ${suggested ? '' : 'selected'} disabled>Choose…</option>
+              ${buildings.map((n) => `<option ${n === suggested ? 'selected' : ''}>${esc(n)}</option>`).join('')}
+            </select>
+          </label>
+          <label class="field">Floor
+            <select id="w-floor">${FLOORS.map((f) => `<option value="${f}" ${f === (where?.floor ?? '1') ? 'selected' : ''}>${f === 'B' ? 'Basement' : f}</option>`).join('')}</select>
+          </label>
+        </div>
+        ${!where && suggested ? '<span class="sub">Suggested from your location. Change it if it\'s wrong.</span>' : ''}
+      </div>
+      ${!active ? '<div class="card"><span class="sub">Pick your building and floor to get a suggestion.</span></div>' : best ? `
+      <div class="card">
+        <div class="row"><span class="eyebrow blue">Best pick for you</span><span class="sub">${updated(best.s, now)}</span></div>
         <a href="#/b/${best.b.id}" style="color:inherit;text-decoration:none;display:flex;flex-direction:column;gap:2px">
           <span class="title">${esc(name(best.b))}</span>
-          <span class="sub">${esc(facts(best.b))} · ${best.walk} min walk</span>
+          <span class="sub">${esc(facts(best.b))} · ${esc(best.hint)}</span>
         </a>
         <div class="chips">${chips(best.s)}</div>
         <button class="btn primary" data-go="${best.b.id}">Take me there →</button>
@@ -137,11 +167,11 @@ function renderHome() {
       <div class="filters" role="group" aria-label="Filters">
         ${filterBtn('noline', 'No line')}${filterBtn('allgender', 'All-gender')}${filterBtn('single', 'Single stall')}${filterBtn('open', 'No swipe needed')}
       </div>
-      ${rest.length ? `<div class="list">${rest.slice(0, 25).map(({ b, s, walk }) => `
+      ${(active ? rest : rows).length ? `<div class="list">${(active ? rest : rows).slice(0, 25).map(({ b, s, hint: h }) => `
         <a class="item" href="#/b/${b.id}">
           <span class="grow">
             <span class="name">${esc(name(b))}</span>
-            <span class="sub">${esc(facts(b))} · ${walk} min · ${updated(s, now).toLowerCase()}</span>
+            <span class="sub">${esc(facts(b))} · ${esc(h)} · ${updated(s, now).toLowerCase()}</span>
           </span>
           ${chips(s).split('</span>')[0]}</span>
         </a>`).join('')}</div>` : ''}
@@ -153,6 +183,15 @@ function renderHome() {
     render();
   }));
   document.querySelectorAll('[data-go]').forEach((el) => el.addEventListener('click', () => go(byId(el.dataset.go))));
+  const saveWhere = () => {
+    const building = $('#w-building').value;
+    if (!building) return;
+    where = { building, floor: $('#w-floor').value };
+    store.set('where', where);
+    render();
+  };
+  $('#w-building').addEventListener('change', saveWhere);
+  $('#w-floor').addEventListener('change', saveWhere);
   drawMap();
 }
 

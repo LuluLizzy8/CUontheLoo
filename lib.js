@@ -49,6 +49,18 @@ export function distanceM(a, b) {
   return 2 * R * Math.asin(Math.sqrt(h));
 }
 
+export const floorNum = (f) => (f === 'B' ? 0 : /^\d+$/.test(f) ? +f : 1);
+
+// Rough minutes from where the student is (building + floor) to a bathroom: ~30 s per floor of stairs, 80 m/min outside.
+export function walkMinutes(from, b) {
+  const same = from.building === b.building;
+  const floors = same
+    ? Math.abs(floorNum(b.floor) - floorNum(from.floor))
+    : Math.abs(floorNum(from.floor) - 1) + Math.abs(floorNum(b.floor) - 1);
+  const outside = same ? 0 : distanceM(from, b) / 80;
+  return Math.max(1, Math.round(outside + floors * 0.5));
+}
+
 export function summarize(events, id, now) {
   const mine = events.filter((e) => e.id === id && e.type !== 'go').sort((a, b) => b.t - a.t);
   const recent = mine.filter((e) => now - e.t < WINDOW_MS);
