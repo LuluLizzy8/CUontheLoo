@@ -28,13 +28,16 @@ function toast(msg) {
   clearTimeout(toast.timer); toast.timer = setTimeout(() => (t.hidden = true), 2500);
 }
 
-async function post(event) {
+async function post(event, quiet = false) {
   const p = store.get('participant');
   const r = await fetch('/api/ratings', {
     method: 'POST', headers: { 'content-type': 'application/json' },
     body: JSON.stringify(p ? { ...event, p } : event),
   }).catch(() => null);
-  if (!r?.ok) return false;
+  if (!r?.ok) {
+    if (!quiet) toast(r?.status === 503 ? "Ratings aren't connected yet. Nothing was saved." : 'Could not send. Check your connection and try again.');
+    return false;
+  }
   events.unshift((await r.json()).event);
   return true;
 }
@@ -182,7 +185,7 @@ function renderHome() {
     filters.has(k) ? filters.delete(k) : filters.add(k);
     render();
   }));
-  document.querySelectorAll('[data-go]').forEach((el) => el.addEventListener('click', () => go(byId(el.dataset.go))));
+  document.querySelectorAll('#home [data-go]').forEach((el) => el.addEventListener('click', () => go(byId(el.dataset.go))));
   const saveWhere = () => {
     const building = $('#w-building').value;
     if (!building) return;
@@ -230,13 +233,12 @@ function renderDetail(b) {
         ${recent || '<span class="sub">Be the first to rate it.</span>'}
       </div>
       <button class="btn primary" data-go="${b.id}">Take me there →</button>
-      <a class="btn" href="#/rate/${b.id}">Rate it · 3 taps</a>
+      <a class="btn" href="#/rate/${b.id}">Rate it</a>
       <button class="btn" id="report">Report: out of toilet paper</button>
     </div>`;
-  $('[data-go]').addEventListener('click', () => go(b));
+  $('#page [data-go]').addEventListener('click', () => go(b));
   $('#report').addEventListener('click', async () => {
-    toast((await post({ type: 'report', id: b.id, tp: 2 })) ? 'Reported. Thanks!' : 'Could not send. Try again.');
-    render();
+    if (await post({ type: 'report', id: b.id, tp: 2 })) { toast('Reported. Thanks!'); render(); }
   });
 }
 
@@ -256,7 +258,7 @@ function renderRate(b) {
         ${q('line', 'Any line?', [[0, 'None'], [1, 'Short'], [2, 'Long']])}
         ${q('tp', 'Toilet paper?', [[0, 'Yes'], [1, 'Some stalls'], [2, 'Out']])}
       </div>
-      <button class="btn primary" id="send" ${left ? 'disabled' : ''}>${left ? `${left} more tap${left === 1 ? '' : 's'}` : 'Post rating'}</button>
+      <button class="btn primary" id="send" ${left ? 'disabled' : ''}>Post rating</button>
       <a class="btn" href="#/" style="border:0;background:none;color:var(--accent)">Not now</a>
     </div>`;
   document.querySelectorAll('.opt').forEach((el) => el.addEventListener('click', () => {
@@ -266,7 +268,7 @@ function renderRate(b) {
   $('#send').addEventListener('click', async () => {
     $('#send').disabled = true;
     const ok = await post({ type: 'rate', id: b.id, clean: picked.clean, line: picked.line, tp: picked.tp });
-    if (!ok) { toast('Could not send. Try again.'); $('#send').disabled = false; return; }
+    if (!ok) { $('#send').disabled = false; return; }
     if (store.get('pending')?.id === b.id) store.set('pending', null);
     renderRate.picked = null;
     toast("Thanks! It's live for everyone.");
@@ -275,7 +277,7 @@ function renderRate(b) {
 }
 
 function go(b) {
-  post({ type: 'go', id: b.id });
+  post({ type: 'go', id: b.id }, true);
   store.set('pending', { id: b.id, t: Date.now() });
   window.open(`https://www.google.com/maps/dir/?api=1&destination=${b.lat},${b.lng}&travelmode=walking`, '_blank', 'noopener');
   toast(`Head to ${floorText(b) || 'the bathroom'}${b.where ? `: ${b.where}` : ''}`);
@@ -294,7 +296,8 @@ function render() {
   if (onHome) map?.invalidateSize();
 }
 
-window.addEventListener('hashchange', () => { render(); window.scrollTo(0, 0); });
+// Leaving or re-entering a screen starts the rating form fresh.
+window.addEventListener('hashchange', () => { renderRate.picked = null; render(); window.scrollTo(0, 0); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshEvents(); });
 navigator.geolocation?.watchPosition(
   (p) => { const first = !pos; pos = { lat: p.coords.latitude, lng: p.coords.longitude }; if (first && map) map.setView([pos.lat, pos.lng], 17); render(); },
