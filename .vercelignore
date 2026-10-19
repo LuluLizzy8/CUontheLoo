@@ -1,0 +1,8 @@
+# Deploy only the app. Everything else in this folder (course docs, research notes) stays private.
+/*
+!index.html
+!app.js
+!lib.js
+!bathrooms.csv
+!api
+!package.json
