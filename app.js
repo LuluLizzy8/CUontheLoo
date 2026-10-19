@@ -12,6 +12,7 @@ if (code && /^P\d{1,3}$/.test(code)) store.set('participant', code);
 
 let bathrooms = [], events = [], pos = null, ratingsOnline = true;
 let where = store.get('where'); // { building, floor } the student picked
+const TP_TEXT = ['Toilet paper stocked', 'Toilet paper low', 'Out of toilet paper'];
 const FLOORS = ['B', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12'];
 const filters = new Set();
 const $ = (s) => document.querySelector(s);
@@ -53,7 +54,7 @@ function chips(s) {
   const out = [];
   if (s.clean != null) out.push({ text: `${cleanWord(s.clean)}`, warn: s.clean < 2.5 });
   if (s.line != null) out.push({ text: s.line === 0 ? 'No line' : `${LABELS.line[s.line]} line`, warn: s.line > 0 });
-  if (s.tp != null) out.push({ text: ['TP stocked', 'TP low', 'Out of TP'][s.tp], warn: s.tp > 0 });
+  if (s.tp != null) out.push({ text: TP_TEXT[s.tp], warn: s.tp > 0 });
   if (!out.length) out.push({ text: 'No recent ratings', none: true });
   return out.map((c) => `<span class="chip ${c.warn ? 'warn' : ''} ${c.none ? 'none' : ''}">${esc(c.text)}</span>`).join('');
 }
@@ -206,8 +207,8 @@ function renderDetail(b) {
   const now = Date.now();
   const s = summarize(events, b.id, now);
   const recent = s.recent.map((e) => {
-    const parts = e.type === 'report' ? [`Reported: TP ${LABELS.tp[e.tp].toLowerCase()}`]
-      : [LABELS.clean[e.clean], e.line === 0 ? 'No line' : `${LABELS.line[e.line]} line`, `TP ${LABELS.tp[e.tp].toLowerCase()}`];
+    const parts = e.type === 'report' ? [`Reported: ${TP_TEXT[e.tp].toLowerCase()}`]
+      : [LABELS.clean[e.clean], e.line === 0 ? 'No line' : `${LABELS.line[e.line]} line`, TP_TEXT[e.tp]];
     return `<div class="row" style="font-size:13px"><span>${parts.join(' · ')}</span><span class="sub">${ago(e.t, now)}</span></div>`;
   }).join('');
   $('#page').innerHTML = `

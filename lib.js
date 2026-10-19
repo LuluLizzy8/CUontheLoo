@@ -76,7 +76,7 @@ export function summarize(events, id, now) {
   };
 }
 
-// Lower is better: minutes of walking plus penalties for lines, missing TP, dirt, no data and swipe-only access.
+// Lower is better: minutes of walking plus penalties for lines, missing toilet paper, dirt, no data and swipe-only access.
 export function score(b, s, walkMin) {
   return walkMin
     + (s.line ?? 0) * 3
