@@ -1,0 +1,8 @@
+{
+  "name": "cu-on-the-loo",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test"
+  }
+}
