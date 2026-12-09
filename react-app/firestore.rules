@@ -1,0 +1,28 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Same checks as validateEvent in src/lib.js. Anyone can read and add events; nobody can edit or delete them.
+    // shortcut: no login or rate limit, same as the Vercel mock; add Firebase Auth or App Check before a public launch.
+    match /events/{eventId} {
+      allow read: if true;
+      allow create: if validEvent(request.resource.data);
+    }
+
+    function optional(e, k, values) {
+      return !(k in e) || (e[k] is int && e[k] in values);
+    }
+
+    function validEvent(e) {
+      return e.keys().hasOnly(['type', 'id', 'clean', 'line', 'tp', 'p', 't'])
+        && e.t == request.time
+        && e.type in ['go', 'rate', 'report']
+        && e.id is string && e.id.matches('^[a-z0-9-]{1,60}$')
+        && optional(e, 'clean', [1, 2, 3])
+        && optional(e, 'line', [0, 1, 2])
+        && optional(e, 'tp', [0, 1, 2])
+        && (!('p' in e) || (e.p is string && e.p.matches('^P[0-9]{1,3}$')))
+        && (e.type != 'rate' || ('clean' in e && 'line' in e && 'tp' in e))
+        && (e.type != 'report' || 'tp' in e);
+    }
+  }
+}
