@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { loadBathrooms, summarize, distanceM, cleanWord, ago, LABELS } from './lib.js';
-import { watchEvents, postEvent, connected } from './firebase.js';
+import { watchEvents, postEvent } from './firebase.js';
 import { store, TP_TEXT, FLOORS, floorText, name, facts, updated, chips, ranked } from './ui.js';
 import MapView from './MapView.jsx';
 
@@ -53,7 +53,7 @@ export default function App() {
   async function post(event, quiet = false) {
     const p = store.get('participant');
     try { if (await postEvent(p ? { ...event, p } : event)) return true; } catch {}
-    if (!quiet) setMsg(connected ? "Couldn't send. Check your connection and try again." : "Ratings aren't connected. Nothing was saved.");
+    if (!quiet) setMsg("Couldn't send. Check your connection and try again.");
     return false;
   }
 

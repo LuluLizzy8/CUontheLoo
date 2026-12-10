@@ -16,13 +16,12 @@ Final implementation for COMS W4170 Checkpoint 5. CU on the Loo helps Columbia s
 ```
 cd react-app
 npm install
-cp .env.example .env    # then paste the Firebase web config values
 npm run dev
 ```
 
 `npm test` runs the logic tests and `npm run build` makes a production build.
 
-If you leave the Firebase values blank, the app still shows the map and the bathroom list, with a "Ratings are offline" notice. Nothing is saved in that mode.
+The Firebase web config is in `src/firebase.js`. It isn't a secret: Firebase web keys are public by design, and `firestore.rules` controls what anyone can read or write. If Firestore can't be reached, the app still shows the map and the bathroom list, with a "Ratings are offline" notice.
 
 ## Core screens
 
@@ -40,7 +39,8 @@ Each screen tells the user what the data is doing:
 ## Backend
 
 - **Firestore** (team-owned Firebase project, no billing set up) holds one `events` collection: `go` (Take me there), `rate` and `report` events. The summary on each screen is worked out from the events of the last 3 hours.
-- **`firestore.rules`** lets anyone read and add events, and nobody edit or delete them. Each new event is checked for shape and allowed values and must carry the server timestamp. Paste the file into Firebase console → Firestore → Rules.
+- **Firebase project:** `cu-on-the-loo-ed2e7`, on the Spark plan (no billing). Database: Firestore, `(default)`, location nam5 (US).
+- **`firestore.rules`** lets anyone read and add events, and nobody edit or delete them. Each new event is checked for shape and allowed values and must carry the server timestamp. These rules are published in Firebase console → Firestore → Rules. They're production rules, so they don't expire the way test-mode rules do after 30 days.
 - No Authentication: ratings are anonymous by design, so students rate in one tap. Study links like `?p=P3` attach a participant code and never a name.
 - **Bathroom data** is `public/bathrooms.csv`, which the team keeps up to date in a spreadsheet (see the root README for how).
 
