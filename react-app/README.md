@@ -4,8 +4,8 @@ Final implementation for COMS W4170 Checkpoint 5. CU on the Loo helps Columbia s
 
 ## Links
 
-- StackBlitz project: TODO
-- Working preview: TODO
+- StackBlitz project: https://stackblitz.com/github/LuluLizzy8/CUontheLoo/tree/final/react-app
+- Working preview: https://stackblitz.com/github/LuluLizzy8/CUontheLoo/tree/final/react-app?view=preview (takes about 30 s to install and start; the app shows in the right-hand pane)
 
 ## Open and run
 
